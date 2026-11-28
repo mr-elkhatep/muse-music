@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -38,7 +39,7 @@ class _MusicHomeState extends State<MusicHome> {
   Future<void> _saveLibrary() async {final prefs=await SharedPreferences.getInstance(); await prefs.setString('muse_yt_key',ytKey); await prefs.setString('muse_tracks',jsonEncode(tracks.map((t)=>{'path':t.path,'title':t.title}).toList())); await prefs.setStringList('muse_favorites',favorites.toList());}
   Future<void> addMusic() async {final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return; final additions=r.files.where((f)=>f.path!=null && !tracks.any((t)=>t.path==f.path)).map((f)=>Track(f.path!,f.name)); setState(()=>tracks.addAll(additions)); await _saveLibrary(); if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تمت إضافة الملفات إلى مكتبتك')));}
   Future<void> playAt(int i) async {if(i<0||i>=tracks.length)return; setState(()=>current=i); try{await player.setFilePath(tracks[i].path); await player.play();}catch(e){if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تشغيل الملف: $e')));}}
-  Future<void> next() async {if(tracks.isEmpty)return; if(shuffle&&tracks.length>1){int n=current;while(n==current){n=(DateTime.now().microsecondsSinceEpoch%tracks.length);} await playAt(n);}else await playAt((current+1)%tracks.length);}
+  Future<void> next() async {if(tracks.isEmpty)return; if(shuffle&&tracks.length>1){final candidates=List<int>.generate(tracks.length,(i)=>i)..remove(current);await playAt(candidates[math.Random().nextInt(candidates.length));}else await playAt((current+1)%tracks.length);}
   Future<void> previous() async {if(tracks.isEmpty)return; final pos=player.position; if(pos.inSeconds>3){await player.seek(Duration.zero);return;} await playAt(current>0?current-1:tracks.length-1);}
   void toggleFav(){if(current<0)return;setState(()=>favorites.contains(tracks[current].path)?favorites.remove(tracks[current].path):favorites.add(tracks[current].path)); _saveLibrary();}
   Future<void> setApiKey(String key) async {setState(()=>ytKey=key.trim());final prefs=await SharedPreferences.getInstance();await prefs.setString('muse_yt_key',ytKey);}
