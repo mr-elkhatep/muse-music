@@ -29,7 +29,8 @@ class Track { final String path, title; Track(this.path, this.title); }
 class MusicHome extends StatefulWidget { const MusicHome({super.key}); @override State<MusicHome> createState()=>_MusicHomeState(); }
 class _MusicHomeState extends State<MusicHome> {
   final AudioPlayer player=AudioPlayer();
-  final TextEditingController ytKeyInput=TextEditingController();\n  final TextEditingController onlineQueryInput=TextEditingController();
+  final TextEditingController ytKeyInput=TextEditingController();
+  final TextEditingController onlineQueryInput=TextEditingController();
   final List<Track> tracks=[]; final Set<String> favorites={};
   int tab=0, current=-1; String query='', ytKey=''; bool shuffle=false, onlineLoading=false; LoopMode loopMode=LoopMode.off; List<MusicItem> onlineResults=[]; String? onlineError;
   @override void initState(){super.initState(); _restoreLibrary(); player.processingStateStream.listen((state){if(state==ProcessingState.completed && current>=0 && tracks.isNotEmpty){if(loopMode==LoopMode.one) playAt(current); else next();}});}
