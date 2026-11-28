@@ -32,44 +32,34 @@ jobs:
       - name: Create Android platform files if missing
         working-directory: muse_music
         run: flutter create --platforms=android --project-name=muse_music .
-      - name: Force Android compile SDK 36 across app and plugins
+      - name: Force Android compile SDK 36 using Gradle init script
         working-directory: muse_music
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import os, re
-          roots = [Path('android'), Path(os.environ.get('PUB_CACHE', str(Path.home() / '.pub-cache')))]
-          files = set()
-          for root in roots:
-              if root.exists():
-                  files.update(root.rglob('build.gradle'))
-                  files.update(root.rglob('build.gradle.kts'))
-          changed = 0
-          for p in files:
-              try:
-                  lines = p.read_text().splitlines()
-              except (UnicodeDecodeError, OSError):
-                  continue
-              out = []
-              count = 0
-              for line in lines:
-                  s = line.strip()
-                  if 'compileSdk' in s and ('flutter.compileSdkVersion' in s or 'compileSdkVersion' in s or re.search(r'compileSdk\s*=\s*\d+', s)):
-                      indent = line[:len(line)-len(line.lstrip())]
-                      line = indent + ('compileSdk = 36' if p.suffix == '.kts' else 'compileSdkVersion 36')
-                      count += 1
-                  out.append(line)
-              if count:
-                  p.write_text('\n'.join(out) + '\n')
-                  changed += count
-                  print(f'Patched {p}: {count}')
-          if changed == 0:
-              raise SystemExit('No Android compileSdk declarations were patched')
-          print(f'Total compileSdk declarations patched: {changed}')
-          PY
+          cat > android/compile-sdk.init.gradle <<'EOF'
+          allprojects { p ->
+            p.plugins.withId('com.android.library') {
+              p.afterEvaluate {
+                def androidExt = p.extensions.findByName('android')
+                if (androidExt != null) {
+                  androidExt.compileSdkVersion(36)
+                  println("FORCED compileSdk 36 for ${p.name}")
+                }
+              }
+            }
+            p.plugins.withId('com.android.application') {
+              p.afterEvaluate {
+                def androidExt = p.extensions.findByName('android')
+                if (androidExt != null) {
+                  androidExt.compileSdkVersion(36)
+                  println("FORCED compileSdk 36 for ${p.name}")
+                }
+              }
+            }
+          }
+          EOF
       - name: Build APK
         working-directory: muse_music
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
