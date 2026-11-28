@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const MuseApp());
 
@@ -26,12 +28,14 @@ class _MusicHomeState extends State<MusicHome> {
   final AudioPlayer player=AudioPlayer();
   final List<Track> tracks=[]; final Set<String> favorites={};
   int tab=0, current=-1; String query=''; bool shuffle=false; LoopMode loopMode=LoopMode.off;
-  @override void initState(){super.initState(); player.processingStateStream.listen((state){if(state==ProcessingState.completed && current>=0 && tracks.isNotEmpty){if(loopMode==LoopMode.one) playAt(current); else next();}});}
-  Future<void> addMusic() async {final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return; final additions=r.files.where((f)=>f.path!=null && !tracks.any((t)=>t.path==f.path)).map((f)=>Track(f.path!,f.name)); setState(()=>tracks.addAll(additions)); if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تمت إضافة الملفات إلى مكتبتك')));}
+  @override void initState(){super.initState(); _restoreLibrary(); player.processingStateStream.listen((state){if(state==ProcessingState.completed && current>=0 && tracks.isNotEmpty){if(loopMode==LoopMode.one) playAt(current); else next();}});}
+  Future<void> _restoreLibrary() async {try {final prefs=await SharedPreferences.getInstance(); final raw=prefs.getString('muse_tracks'); final fav=prefs.getStringList('muse_favorites')??[]; if(raw!=null){final decoded=jsonDecode(raw) as List; final restored=decoded.map((e)=>Track(e['path'] as String,e['title'] as String)).toList(); if(mounted)setState(()=>tracks.addAll(restored));} if(mounted)setState(()=>favorites.addAll(fav));}catch(_){}}
+  Future<void> _saveLibrary() async {final prefs=await SharedPreferences.getInstance(); await prefs.setString('muse_tracks',jsonEncode(tracks.map((t)=>{'path':t.path,'title':t.title}).toList())); await prefs.setStringList('muse_favorites',favorites.toList());}
+  Future<void> addMusic() async {final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return; final additions=r.files.where((f)=>f.path!=null && !tracks.any((t)=>t.path==f.path)).map((f)=>Track(f.path!,f.name)); setState(()=>tracks.addAll(additions)); await _saveLibrary(); if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تمت إضافة الملفات إلى مكتبتك')));}
   Future<void> playAt(int i) async {if(i<0||i>=tracks.length)return; setState(()=>current=i); try{await player.setFilePath(tracks[i].path); await player.play();}catch(e){if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تشغيل الملف: $e')));}}
   Future<void> next() async {if(tracks.isEmpty)return; if(shuffle&&tracks.length>1){int n=current;while(n==current){n=(DateTime.now().microsecondsSinceEpoch%tracks.length);} await playAt(n);}else await playAt((current+1)%tracks.length);}
   Future<void> previous() async {if(tracks.isEmpty)return; final pos=player.position; if(pos.inSeconds>3){await player.seek(Duration.zero);return;} await playAt(current>0?current-1:tracks.length-1);}
-  void toggleFav(){if(current<0)return;setState(()=>favorites.contains(tracks[current].path)?favorites.remove(tracks[current].path):favorites.add(tracks[current].path));}
+  void toggleFav(){if(current<0)return;setState(()=>favorites.contains(tracks[current].path)?favorites.remove(tracks[current].path):favorites.add(tracks[current].path)); _saveLibrary();}
   @override void dispose(){player.dispose();super.dispose();}
   List<Track> get visibleTracks=>tab==2?tracks.where((t)=>t.title.toLowerCase().contains(query.toLowerCase())).toList():tab==1?tracks.where((t)=>favorites.contains(t.path)).toList():tracks;
   int indexOf(Track t)=>tracks.indexOf(t);
