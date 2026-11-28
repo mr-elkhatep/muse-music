@@ -32,19 +32,28 @@ jobs:
       - name: Create Android platform files if missing
         working-directory: muse_music
         run: flutter create --platforms=android --project-name=muse_music .
-      - name: Set Android compile SDK to 36
+      - name: Force Android compile SDK 36
         working-directory: muse_music
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          for p in [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]:
-              if p.exists():
-                  s=p.read_text()
-                  if p.suffix == '.kts':
-                      s=s.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
-                  else:
-                      s=s.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 36')
+          import re
+          files = [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]
+          found = False
+          for p in files:
+              if not p.exists():
+                  continue
+              s = p.read_text()
+              if p.suffix == '.kts':
+                  s, n = re.subn(r'compileSdk\\s*=\\s*[^\\n]+', 'compileSdk = 36', s)
+              else:
+                  s, n = re.subn(r'compileSdkVersion\\s+[^\\n]+', 'compileSdkVersion 36', s)
+              if n:
+                  found = True
                   p.write_text(s)
+                  print(f'Patched {p}: {n} line(s)')
+          if not found:
+              raise SystemExit('ERROR: compileSdk declaration not found in generated Android app files')
           PY
       - name: Build APK
         working-directory: muse_music
