@@ -73,12 +73,12 @@ jobs:
                 try:
                   with open(path, encoding='utf-8') as f: s = f.read()
                 except Exception: continue
-                s2 = re.sub(r'(?m)(\\bcompileSdkVersion\\s*\\(?\\s*)\\d+', r'\\g<1>36', s)
-                s2 = re.sub(r'(?m)(\\bcompileSdk\\s*=\\s*)\\d+', r'\\g<1>36', s2)
+                s2 = re.sub(r'(?m)(compileSdkVersion[^0-9]*)([0-9]+)', lambda m: m.group(1) + '36', s)
+                s2 = re.sub(r'(?m)(compileSdk[ \t]*=[ \t]*)([0-9]+)', lambda m: m.group(1) + '36', s2)
                 if s2 != s:
                   with open(path, 'w', encoding='utf-8') as f: f.write(s2)
                   changed.append(path)
-          print('Patched:', *changed, sep='\\n')
+          print('Patched:', *changed, sep='\n')
           assert any('file_picker' in p for p in changed), 'file_picker Gradle file not patched'
           PY
       - name: Build APK
