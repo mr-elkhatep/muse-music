@@ -37,23 +37,35 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          files = [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]
+          candidates = [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]
           found = False
-          for p in files:
+          for p in candidates:
               if not p.exists():
                   continue
-              s = p.read_text()
-              if p.suffix == '.kts':
-                  s, n = re.subn(r'compileSdk\\s*=\\s*[^\\n]+', 'compileSdk = 36', s)
-              else:
-                  s, n = re.subn(r'compileSdkVersion\\s+[^\\n]+', 'compileSdkVersion 36', s)
-              if n:
+              lines = p.read_text().splitlines()
+              patched = []
+              count = 0
+              for line in lines:
+                  stripped = line.strip()
+                  if stripped.startswith('compileSdk ') or stripped.startswith('compileSdk=') or stripped.startswith('compileSdk ='):
+                      indent = line[:len(line)-len(line.lstrip())]
+                      line = indent + ('compileSdk = 36' if p.suffix == '.kts' else 'compileSdkVersion 36')
+                      count += 1
+                  elif stripped.startswith('compileSdkVersion '):
+                      indent = line[:len(line)-len(line.lstrip())]
+                      line = indent + 'compileSdkVersion 36'
+                      count += 1
+                  patched.append(line)
+              if count:
                   found = True
-                  p.write_text(s)
-                  print(f'Patched {p}: {n} line(s)')
+                  p.write_text('\n'.join(patched) + '\n')
+                  print('Patched', p, count, 'line(s)')
           if not found:
-              raise SystemExit('ERROR: compileSdk declaration not found in generated Android app files')
+              print('Android app build files:')
+              for p in candidates:
+                  if p.exists():
+                      print(p, p.read_text())
+              raise SystemExit('compileSdk declaration not found')
           PY
       - name: Build APK
         working-directory: muse_music
