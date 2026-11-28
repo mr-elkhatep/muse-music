@@ -26,6 +26,9 @@ jobs:
       - name: Analyze Dart code
         working-directory: muse_music
         run: flutter analyze
+      - name: Run unit tests
+        working-directory: muse_music
+        run: flutter test
       - name: Create Android platform files if missing
         working-directory: muse_music
         run: flutter create --platforms=android --project-name=muse_music .
