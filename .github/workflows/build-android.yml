@@ -32,40 +32,40 @@ jobs:
       - name: Create Android platform files if missing
         working-directory: muse_music
         run: flutter create --platforms=android --project-name=muse_music .
-      - name: Force Android compile SDK 36
+      - name: Force Android compile SDK 36 across app and plugins
         working-directory: muse_music
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          candidates = [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]
-          found = False
-          for p in candidates:
-              if not p.exists():
+          import os
+          roots = [Path('android'), Path(os.environ.get('PUB_CACHE', str(Path.home() / '.pub-cache')))]
+          files = set()
+          for root in roots:
+              if root.exists():
+                  files.update(root.rglob('build.gradle'))
+                  files.update(root.rglob('build.gradle.kts'))
+          changed = 0
+          for p in files:
+              try:
+                  lines = p.read_text().splitlines()
+              except (UnicodeDecodeError, OSError):
                   continue
-              lines = p.read_text().splitlines()
-              patched = []
+              out = []
               count = 0
               for line in lines:
-                  stripped = line.strip()
-                  if stripped.startswith('compileSdk ') or stripped.startswith('compileSdk=') or stripped.startswith('compileSdk ='):
+                  s = line.strip()
+                  if s.startswith('compileSdk') and ('flutter.compileSdkVersion' in s or 'compileSdkVersion' in s or '=' in s):
                       indent = line[:len(line)-len(line.lstrip())]
                       line = indent + ('compileSdk = 36' if p.suffix == '.kts' else 'compileSdkVersion 36')
                       count += 1
-                  elif stripped.startswith('compileSdkVersion '):
-                      indent = line[:len(line)-len(line.lstrip())]
-                      line = indent + 'compileSdkVersion 36'
-                      count += 1
-                  patched.append(line)
+                  out.append(line)
               if count:
-                  found = True
-                  p.write_text('\n'.join(patched) + '\n')
-                  print('Patched', p, count, 'line(s)')
-          if not found:
-              print('Android app build files:')
-              for p in candidates:
-                  if p.exists():
-                      print(p, p.read_text())
-              raise SystemExit('compileSdk declaration not found')
+                  p.write_text('\n'.join(out) + '\n')
+                  changed += count
+                  print(f'Patched {p}: {count}')
+          if changed == 0:
+              raise SystemExit('No Android compileSdk declarations were patched')
+          print(f'Total compileSdk declarations patched: {changed}')
           PY
       - name: Build APK
         working-directory: muse_music
