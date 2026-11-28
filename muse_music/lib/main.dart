@@ -25,7 +25,7 @@ class Track { final String path, title; Track(this.path, this.title); }
 
 class MusicHome extends StatefulWidget { const MusicHome({super.key}); @override State<MusicHome> createState()=>_MusicHomeState(); }
 class _MusicHomeState extends State<MusicHome> {
-  final AudioPlayer player=AudioPlayer();
+  final AudioPlayer player=AudioPlayer();\n  final TextEditingController ytKeyInput=TextEditingController();\n  final TextEditingController onlineQueryInput=TextEditingController();
   final List<Track> tracks=[]; final Set<String> favorites={};
   int tab=0, current=-1; String query=''; bool shuffle=false; LoopMode loopMode=LoopMode.off;
   @override void initState(){super.initState(); _restoreLibrary(); player.processingStateStream.listen((state){if(state==ProcessingState.completed && current>=0 && tracks.isNotEmpty){if(loopMode==LoopMode.one) playAt(current); else next();}});}
@@ -36,7 +36,7 @@ class _MusicHomeState extends State<MusicHome> {
   Future<void> next() async {if(tracks.isEmpty)return; if(shuffle&&tracks.length>1){int n=current;while(n==current){n=(DateTime.now().microsecondsSinceEpoch%tracks.length);} await playAt(n);}else await playAt((current+1)%tracks.length);}
   Future<void> previous() async {if(tracks.isEmpty)return; final pos=player.position; if(pos.inSeconds>3){await player.seek(Duration.zero);return;} await playAt(current>0?current-1:tracks.length-1);}
   void toggleFav(){if(current<0)return;setState(()=>favorites.contains(tracks[current].path)?favorites.remove(tracks[current].path):favorites.add(tracks[current].path)); _saveLibrary();}
-  @override void dispose(){player.dispose();super.dispose();}
+  Future<void> launchYouTube(String id) async {final uri=Uri.parse('https://www.youtube.com/watch?v=$id'); if(await canLaunchUrl(uri)) await launchUrl(uri,mode:LaunchMode.externalApplication);}\n  @override void dispose(){ytKeyInput.dispose();onlineQueryInput.dispose();player.dispose();super.dispose();}
   List<Track> get visibleTracks=>tab==2?tracks.where((t)=>t.title.toLowerCase().contains(query.toLowerCase())).toList():tab==1?tracks.where((t)=>favorites.contains(t.path)).toList():tracks;
   int indexOf(Track t)=>tracks.indexOf(t);
   @override Widget build(BuildContext context){return Scaffold(appBar:AppBar(title:const Text('MUSE',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:4)),actions:[IconButton(onPressed:addMusic,icon:const Icon(Icons.add_rounded),tooltip:'إضافة موسيقى')]),
