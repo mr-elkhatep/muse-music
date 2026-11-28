@@ -12,7 +12,7 @@ class LocalLibrarySource implements MusicSource {
 /// YouTube catalog search through the official YouTube Data API v3.
 /// API key must be provided by the user; this adapter does not resolve media streams.
 class YouTubeMusicSource implements MusicSource {
- YouTubeMusicSource({required this.apiKey}); final String apiKey;
+ YouTubeMusicSource({this.apiKey = ''}); final String apiKey;
  @override String get id=>'youtube_music'; @override String get displayName=>'YouTube';
  @override Future<MusicSearchResults> search(String query) async {
   if(query.trim().isEmpty)return const MusicSearchResults();
