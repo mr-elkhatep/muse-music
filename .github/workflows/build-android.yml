@@ -57,6 +57,30 @@ jobs:
             }
           }
           EOF
+      - name: Patch plugin compile SDK declarations
+        working-directory: muse_music
+        run: |
+          python3 - <<'PY'
+          import os, re
+          roots = [os.path.expanduser('~/.pub-cache'), os.environ.get('PUB_CACHE', '')]
+          changed = []
+          for root in filter(os.path.isdir, roots):
+            for base, dirs, files in os.walk(root):
+              dirs[:] = [d for d in dirs if d != '.git']
+              for name in files:
+                if name not in ('build.gradle', 'build.gradle.kts'): continue
+                path = os.path.join(base, name)
+                try:
+                  with open(path, encoding='utf-8') as f: s = f.read()
+                except Exception: continue
+                s2 = re.sub(r'(?m)(\\bcompileSdkVersion\\s*\\(?\\s*)\\d+', r'\\g<1>36', s)
+                s2 = re.sub(r'(?m)(\\bcompileSdk\\s*=\\s*)\\d+', r'\\g<1>36', s2)
+                if s2 != s:
+                  with open(path, 'w', encoding='utf-8') as f: f.write(s2)
+                  changed.append(path)
+          print('Patched:', *changed, sep='\\n')
+          assert any('file_picker' in p for p in changed), 'file_picker Gradle file not patched'
+          PY
       - name: Build APK
         working-directory: muse_music
         run: flutter build apk --release --verbose
