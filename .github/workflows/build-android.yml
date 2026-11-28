@@ -37,7 +37,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import os
+          import os, re
           roots = [Path('android'), Path(os.environ.get('PUB_CACHE', str(Path.home() / '.pub-cache')))]
           files = set()
           for root in roots:
@@ -54,7 +54,7 @@ jobs:
               count = 0
               for line in lines:
                   s = line.strip()
-                  if s.startswith('compileSdk') and ('flutter.compileSdkVersion' in s or 'compileSdkVersion' in s or '=' in s):
+                  if 'compileSdk' in s and ('flutter.compileSdkVersion' in s or 'compileSdkVersion' in s or re.search(r'compileSdk\s*=\s*\d+', s)):
                       indent = line[:len(line)-len(line.lstrip())]
                       line = indent + ('compileSdk = 36' if p.suffix == '.kts' else 'compileSdkVersion 36')
                       count += 1
